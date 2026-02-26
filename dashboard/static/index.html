@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Distributed Training Simulator</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
+</head>
+<body>
+    <header>
+        <h1>Distributed Training Simulator</h1>
+        <div class="controls">
+            <label>GPUs
+                <select id="gpus">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="4" selected>4</option>
+                    <option value="8">8</option>
+                </select>
+            </label>
+            <label>Profile
+                <select id="profile">
+                    <option value="nvlink" selected>nvlink</option>
+                    <option value="ethernet">ethernet</option>
+                    <option value="slow_disk">slow_disk</option>
+                    <option value="default">default</option>
+                </select>
+            </label>
+            <label>Steps
+                <select id="steps">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3" selected>3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                    <option value="7">7</option>
+                    <option value="8">8</option>
+                    <option value="9">9</option>
+                    <option value="10">10</option>
+                </select>
+            </label>
+            <label>Batch Size
+                <select id="batch-size">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="4" selected>4</option>
+                    <option value="8">8</option>
+                    <option value="16">16</option>
+                    <option value="32">32</option>
+                </select>
+            </label>
+            <button id="run-btn">Run Simulation</button>
+        </div>
+    </header>
+
+    <div class="tab-bar">
+        <button class="tab active" data-tab="ddp">DDP</button>
+        <button class="tab" data-tab="fsdp">FSDP</button>
+        <button class="tab" data-tab="compare">Compare</button>
+    </div>
+
+    <main class="grid-2x2">
+        <div class="panel">
+            <h3>GPU Timeline</h3>
+            <div class="chart-wrapper"><canvas id="timeline-chart"></canvas></div>
+        </div>
+        <div class="panel">
+            <h3>Time Breakdown</h3>
+            <div class="chart-wrapper"><canvas id="breakdown-chart"></canvas></div>
+        </div>
+        <div class="panel">
+            <h3>GPU Utilization</h3>
+            <div class="chart-wrapper"><canvas id="utilization-chart"></canvas></div>
+        </div>
+        <div class="panel">
+            <h3>Memory Comparison</h3>
+            <div class="chart-wrapper"><canvas id="memory-chart"></canvas></div>
+        </div>
+    </main>
+
+    <script src="/static/dashboard.js"></script>
+</body>
+</html>
