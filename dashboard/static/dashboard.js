@@ -23,6 +23,29 @@ const PHASE_LABELS = {
     optimizer: 'Optimizer',
 };
 
+const EXPLANATIONS = {
+    timeline: {
+        ddp: 'Each GPU holds a full copy of the model. Forward and backward passes run independently on each GPU. After backward, AllReduce averages gradients across all GPUs — this overlaps with the tail end of backward computation to hide latency.',
+        fsdp: 'Model parameters are sharded across GPUs (each holds 1/N). Before each layer\'s forward pass, AllGather collects the full parameters from all GPUs. After backward, ReduceScatter distributes gradient shards back. Parameters are freed after each layer to save memory.',
+        compare: 'DDP replicates the entire model on every GPU and syncs via AllReduce. FSDP shards parameters and uses AllGather + ReduceScatter per layer. DDP has simpler communication; FSDP trades more communication rounds for dramatically lower memory usage.',
+    },
+    breakdown: {
+        ddp: 'Each bar shows time spent per phase in one training step. Green (Forward) and blue (Backward) are compute. Orange (AllReduce) is communication. DDP overlaps AllReduce with backward, so actual wall time is less than the sum of all phases.',
+        fsdp: 'FSDP has more phases than DDP: AllGather runs before both forward and backward (to reconstruct full layer params), and ReduceScatter runs after backward (to shard gradients). Each communication phase is smaller because it operates per-layer, not on the full model.',
+        compare: 'With the same model, DDP has fewer but larger communication phases (one AllReduce for all gradients), while FSDP has many smaller ones (AllGather + ReduceScatter per layer). On fast interconnects (NVLink), DDP is typically faster. Try switching to "ethernet" profile to see FSDP\'s advantage.',
+    },
+    utilization: {
+        ddp: 'GPU Utilization = (Forward + Backward) / Total Step Time. Higher is better — it means GPUs spend more time computing and less time waiting for communication. DDP\'s AllReduce overlap helps keep utilization high.',
+        fsdp: 'FSDP\'s utilization is typically lower than DDP because of the extra AllGather/ReduceScatter communication per layer. The trade-off is worthwhile: FSDP enables training models that are too large to fit in a single GPU\'s memory.',
+        compare: 'DDP usually has higher compute utilization on fast interconnects (NVLink). As interconnect speed decreases (try "ethernet"), the gap narrows because DDP\'s single large AllReduce also becomes a bottleneck. FSDP\'s per-layer communication can sometimes pipeline better.',
+    },
+    memory: {
+        ddp: 'DDP stores on each GPU: full model parameters + full gradients + optimizer state (Adam keeps 2 buffers per parameter). Total = ~4x model size. This limits the maximum model size to what fits in one GPU.',
+        fsdp: 'FSDP shards parameters across N GPUs: each holds Model/N params + optimizer state for its shard. During compute, one full layer is temporarily materialized via AllGather, then freed. Peak memory = sharded params + largest layer + optimizer state on shard.',
+        compare: 'The key insight: DDP uses ~4x model size per GPU regardless of GPU count. FSDP uses ~4x/N + largest_layer. With 4 GPUs, FSDP uses roughly 1/4 the memory. This is why FSDP enables training models 4-8x larger than DDP on the same hardware.',
+    },
+};
+
 let charts = {};
 let currentData = null;
 let currentTab = 'ddp';
@@ -51,8 +74,17 @@ async function runSimulation() {
     }
 }
 
+function updateExplanations(tab) {
+    document.querySelectorAll('.panel-explain').forEach(el => {
+        const panel = el.dataset.panel;
+        const text = EXPLANATIONS[panel]?.[tab] || '';
+        el.querySelector('.explain-text').textContent = text;
+    });
+}
+
 function updateAllCharts() {
     if (!currentData) return;
+    updateExplanations(currentTab);
     updateTimeline(currentData, currentTab);
     updateBreakdown(currentData, currentTab);
     updateUtilization(currentData, currentTab);
@@ -232,5 +264,6 @@ document.querySelectorAll('.tab').forEach(btn => {
 // Init
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('run-btn').addEventListener('click', runSimulation);
+    updateExplanations(currentTab);
     runSimulation();
 });
